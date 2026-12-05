@@ -22,34 +22,8 @@ from .audit import audit_manager, compliance_reporter
 logger = logging.getLogger(__name__)
 
 # Credit costs from pricing.yaml
-CREDIT_COSTS = {
-    "audit_entry": 100,
-    "verification": 10,
-    "compliance_report": 500,
-    "smart_contract_deploy": 1000,
-}
 
-BILLING_SERVICE_URL = "http://billing_service:8000"
 
-async def deduct_credits(user_id: str, amount: int, reference_type: str, description: str) -> dict:
-    """Deduct credits from user's balance via billing service."""
-    try:
-        async with httpx.AsyncClient() as client:
-            response = await client.post(
-                f"{BILLING_SERVICE_URL}/billing/credits/deduct",
-                json={
-                    "amount": amount,
-                    "reference_type": reference_type,
-                    "description": description,
-                },
-                headers={"X-User-Id": user_id},
-                timeout=5.0,
-            )
-            response.raise_for_status()
-            return response.json()
-    except Exception as e:
-        logger.warning(f"Credit deduction failed: {e}")
-        return {"error": str(e)}
 
 router = APIRouter(prefix="/blockchain", tags=["blockchain"])
 
@@ -563,15 +537,10 @@ async def create_audit_entry(
     request: Request,
     session: AsyncSession = Depends(get_session),
 ):
-    """Create a new audit entry with credit deduction."""
+    """Create a new audit entry."""
     actor_ip = request.client.host if request.client else None
     user_id = request.headers.get("x-user-id")
     
-    # Deduct credits for audit entry
-    if user_id:
-        await deduct_credits(user_id, CREDIT_COSTS["audit_entry"], "blockchain_audit", f"Audit entry: {payload.action}")
-        logger.info(f"💳 Deducted {CREDIT_COSTS['audit_entry']} credits for audit entry")
-
     entry = await audit_manager.create_entry(
         event_type=payload.event_type,
         event_category=payload.event_category,
